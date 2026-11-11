@@ -19,20 +19,8 @@ public static class InicializarUsuarioAdmin
 
             if (adminExistente != null)
             {
-                // Si existe, verificar y actualizar la contraseña si es necesario
-                if (adminExistente.Contrasena != contrasenaHash)
-                {
-                    logger.LogInformation("Actualizando contraseña del usuario admin...");
-                    adminExistente.Contrasena = contrasenaHash;
-                    adminExistente.Activo = true;
-                    adminExistente.Rol = "Administrador";
-                    context.SaveChanges();
-                    logger.LogInformation("Contraseña del usuario admin actualizada. Credenciales: admin/admin");
-                }
-                else
-                {
-                    logger.LogInformation("El usuario admin ya existe en la base de datos con la contraseña correcta.");
-                }
+                // El usuario admin ya existe: se respeta su contraseña y configuración actual sin sobrescribir nada
+                logger.LogInformation("El usuario admin ya existe en la base de datos. Se preserva intacto.");
                 return;
             }
 

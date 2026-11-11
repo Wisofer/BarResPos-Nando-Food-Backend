@@ -21,6 +21,27 @@ public static class InicializarDatosDemostracion
                 return;
             }
 
+            // Candado adicional: si la base de datos ya tiene actividad o registros del cliente, jamás insertar datos de demostración
+            bool baseDeDatosEnUso = context.Facturas.Any()
+                || context.Servicios.Any()
+                || context.CategoriasProducto.Any()
+                || context.Mesas.Any()
+                || context.Ubicaciones.Any();
+
+            if (baseDeDatosEnUso)
+            {
+                context.Configuraciones.Add(new Configuracion
+                {
+                    Clave = "Sistema:DatosDemostracionInicializados",
+                    Valor = "true",
+                    Descripcion = "Base de datos existente detectada; se omite siembro de demostración.",
+                    UsuarioActualizacion = "Sistema"
+                });
+                context.SaveChanges();
+                logger.LogInformation("Base de datos con información previa del cliente detectada. Se bloquea y omite cualquier siembro por defecto.");
+                return;
+            }
+
             logger.LogInformation("=== INICIANDO SIEMBRO DE DATOS DE DEMOSTRACIÓN ===");
 
             // 1. Inicializar Ubicaciones si no existen
