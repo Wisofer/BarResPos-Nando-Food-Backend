@@ -14,13 +14,7 @@ public class ApplicationDbContext : DbContext
             {
                 try
                 {
-                    Database.ExecuteSqlRaw("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000;");
-                }
-                catch { }
-
-                try
-                {
-                    Database.ExecuteSqlRaw("ALTER TABLE CategoriasProducto ADD COLUMN RequiereBar INTEGER NULL;");
+                    Database.ExecuteSqlRaw("PRAGMA busy_timeout = 10000;");
                 }
                 catch { }
             }
@@ -49,6 +43,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Proveedor> Proveedores { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<RegistroAuditoria> RegistrosAuditoria { get; set; }
+    public DbSet<CostosEstado> CostosEstados { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -472,6 +467,18 @@ public class ApplicationDbContext : DbContext
             entity.HasIndex(e => e.Accion);
             entity.HasIndex(e => e.MesaNumero);
             entity.HasIndex(e => new { e.Fecha, e.Accion });
+        });
+
+        // Configuración de CostosEstado
+        modelBuilder.Entity<CostosEstado>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Clave).IsRequired().HasMaxLength(50).HasDefaultValue("Principal");
+            entity.HasIndex(e => e.Clave).IsUnique();
+            entity.Property(e => e.DatosJson).IsRequired().HasColumnType("TEXT");
+            entity.Property(e => e.FechaCreacion).IsRequired();
+            entity.Property(e => e.FechaActualizacion);
+            entity.Property(e => e.UsuarioActualizacion).HasMaxLength(200);
         });
     }
 

@@ -51,6 +51,9 @@ namespace BarRestPOS.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(0);
 
+                    b.Property<bool?>("RequiereBar")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("RequiereCocina")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -264,6 +267,41 @@ namespace BarRestPOS.Migrations
                         .IsUnique();
 
                     b.ToTable("Configuraciones");
+                });
+
+            modelBuilder.Entity("BarRestPOS.Models.Entities.CostosEstado", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Principal");
+
+                    b.Property<string>("DatosJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("FechaActualizacion")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UsuarioActualizacion")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Clave")
+                        .IsUnique();
+
+                    b.ToTable("CostosEstados");
                 });
 
             modelBuilder.Entity("BarRestPOS.Models.Entities.Factura", b =>

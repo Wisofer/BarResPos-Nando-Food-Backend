@@ -1,4 +1,6 @@
 using BarRestPOS.Data;
+using BarRestPOS.Filters;
+using BarRestPOS.Hubs;
 using BarRestPOS.Models.Api;
 using BarRestPOS.Models.Entities;
 using BarRestPOS.Services;
@@ -24,7 +26,13 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 var builder = WebApplication.CreateBuilder(args);
 
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<PosRealtimeActionFilter>();
+});
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IPosRealtimeNotifier, PosRealtimeNotifier>();
+builder.Services.AddScoped<PosRealtimeActionFilter>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -124,7 +132,8 @@ builder.Services.AddAuthentication(options =>
         {
             OnMessageReceived = context =>
             {
-                if (context.Request.Path.StartsWithSegments("/api/v1/impresion"))
+                if (context.Request.Path.StartsWithSegments("/api/v1/impresion") ||
+                    context.Request.Path.StartsWithSegments("/hubs/pos"))
                 {
                     var token = context.Request.Query["access_token"];
                     if (!string.IsNullOrEmpty(token))
@@ -206,6 +215,11 @@ using (var scope = app.Services.CreateScope())
                 dbContext.Database.Migrate();
                 dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
                 dbContext.Database.ExecuteSqlRaw("PRAGMA busy_timeout=10000;");
+                try
+                {
+                    dbContext.Database.ExecuteSqlRaw("ALTER TABLE CategoriasProducto ADD COLUMN RequiereBar INTEGER NULL;");
+                }
+                catch { /* Columna ya existente */ }
                 logger.LogInformation("Base de datos SQLite lista, actualizada en modo WAL y con timeout de 10s.");
 
                 // Realizar un respaldo automático rápido al iniciar el sistema
@@ -373,6 +387,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<PosHub>("/hubs/pos");
 
 // Servir la SPA (frontend) para tablets en la LAN
 var frontendRoot = app.Environment.WebRootPath;
