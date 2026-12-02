@@ -46,34 +46,43 @@ public class PosApiController : BaseApiController
         var userId = SecurityHelper.GetUserId(User);
         if (!userId.HasValue) return FailResponse("Usuario no autenticado.", StatusCodes.Status401Unauthorized);
 
-        var (abierta, cierreEvaluado) = ObtenerEstadoCajaActiva();
-        _logger.LogInformation(
-            "POS caja check -> usuarioId: {UsuarioId}, cierreId: {CierreId}, estadoCierre: {EstadoCierre}, cajaAbierta: {CajaAbierta}",
-            userId.Value,
-            cierreEvaluado?.Id,
-            cierreEvaluado?.Estado,
-            abierta
-        );
-        if (!abierta) return FailResponse("La caja está cerrada. Un administrador debe abrir la caja primero.", StatusCodes.Status409Conflict);
-
         Factura? orden = null;
-        if (request.OrdenId.HasValue)
-        {
-            orden = _context.Facturas.Include(f => f.FacturaServicios).FirstOrDefault(f => f.Id == request.OrdenId.Value);
-        }
-        else if (request.MesaId.HasValue)
-        {
-            orden = _context.Facturas.Include(f => f.FacturaServicios)
-                .Where(f => f.MesaId == request.MesaId && f.Estado != SD.EstadoOrdenPagado && f.Estado != SD.EstadoOrdenCancelado)
-                .OrderByDescending(f => f.FechaCreacion)
-                .FirstOrDefault();
-        }
-
-        bool esOrdenNueva = (orden == null);
-
         using var tx = _context.Database.BeginTransaction();
         try
         {
+            var (abierta, cierreEvaluado) = ObtenerEstadoCajaActiva();
+            _logger.LogInformation(
+                "POS caja check -> usuarioId: {UsuarioId}, cierreId: {CierreId}, estadoCierre: {EstadoCierre}, cajaAbierta: {CajaAbierta}",
+                userId.Value,
+                cierreEvaluado?.Id,
+                cierreEvaluado?.Estado,
+                abierta
+            );
+            if (!abierta) return FailResponse("La caja está cerrada. Un administrador debe abrir la caja primero.", StatusCodes.Status409Conflict);
+
+            if (request.OrdenId.HasValue)
+            {
+                orden = _context.Facturas.Include(f => f.FacturaServicios)
+                    .FirstOrDefault(f => f.Id == request.OrdenId.Value);
+
+                if (orden == null)
+                    return FailResponse("Orden no encontrada.", StatusCodes.Status404NotFound);
+
+                if (request.MesaId.HasValue && orden.MesaId != request.MesaId)
+                    return FailResponse("La orden ya no pertenece a esta mesa. Actualice la mesa antes de continuar.", StatusCodes.Status409Conflict);
+
+                if (orden.Estado == SD.EstadoOrdenPagado || orden.Estado == SD.EstadoOrdenCancelado)
+                    return FailResponse("No se pueden agregar productos a una orden pagada o cancelada.", StatusCodes.Status409Conflict);
+            }
+            else if (request.MesaId.HasValue)
+            {
+                orden = _context.Facturas.Include(f => f.FacturaServicios)
+                    .Where(f => f.MesaId == request.MesaId && f.Estado != SD.EstadoOrdenPagado && f.Estado != SD.EstadoOrdenCancelado)
+                    .OrderByDescending(f => f.FechaCreacion)
+                    .FirstOrDefault();
+            }
+
+            bool esOrdenNueva = (orden == null);
             if (orden == null)
             {
                 var primerProducto = _context.Servicios.FirstOrDefault(s => s.Id == request.Productos[0].ProductoId && s.Activo);

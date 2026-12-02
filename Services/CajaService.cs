@@ -90,6 +90,7 @@ public class CajaService : ICajaService
     {
         if (montoInicial <= 0) throw new Exception("Monto inicial debe ser mayor a 0.");
 
+        await using var tx = await _context.Database.BeginTransactionAsync();
         var hayAbierta = await _context.CierresCaja.AnyAsync(c => c.Estado == "Abierto");
         if (hayAbierta) throw new Exception("Ya existe una caja abierta en el sistema. Debe cerrar la caja actual antes de abrir una nueva.");
 
@@ -116,6 +117,7 @@ public class CajaService : ICajaService
 
         _context.CierresCaja.Add(cierre);
         await _context.SaveChangesAsync();
+        await tx.CommitAsync();
 
         // Registrar acción en la bitácora de auditoría
         await _auditService.RegistrarAccionAsync(
@@ -137,8 +139,12 @@ public class CajaService : ICajaService
             .FirstOrDefaultAsync(c => c.Estado == "Abierto");
         if (cierre == null) throw new Exception("No hay ninguna caja abierta en el sistema.");
 
+        return await CalcularPreviewCierreAsync(cierre, DateTime.Now);
+    }
+
+    private async Task<PreviewCierreCajaResponse> CalcularPreviewCierreAsync(CierreCaja cierre, DateTime fin)
+    {
         var inicio = cierre.FechaHoraApertura;
-        var fin = DateTime.Now;
 
         var ordenesPagadas = await _context.Facturas
             .AsNoTracking()
@@ -212,6 +218,7 @@ public class CajaService : ICajaService
 
     public async Task<CierreCaja> CerrarCajaAsync(decimal? montoReal, string? observaciones, int usuarioId)
     {
+        await using var tx = await _context.Database.BeginTransactionAsync();
         var cierre = await _context.CierresCaja
             .OrderByDescending(c => c.FechaHoraCierre)
             .FirstOrDefaultAsync(c => c.Estado == "Abierto");
@@ -219,14 +226,15 @@ public class CajaService : ICajaService
 
         await LimpiarBorradoresVaciosAsync();
 
-        var preview = await ObtenerPreviewCierreAsync();
-
         var pendientesCount = await _context.Facturas
             .CountAsync(f => f.Estado != SD.EstadoOrdenPagado && f.Estado != SD.EstadoOrdenCancelado);
         if (pendientesCount > 0)
             throw new Exception(
                 $"No se puede cerrar la caja porque hay {pendientesCount} orden(es) pendiente(s) de pago. " +
                 "Debe procesar o cancelar todas las órdenes antes de cerrar.");
+
+        var fin = DateTime.Now;
+        var preview = await CalcularPreviewCierreAsync(cierre, fin);
 
         cierre.TotalEfectivo = preview.TotalEfectivo;
         cierre.TotalTarjeta = preview.TotalTarjeta;
@@ -241,10 +249,11 @@ public class CajaService : ICajaService
         cierre.Diferencia = montoReal.HasValue ? montoReal.Value - preview.MontoEsperado : null;
         cierre.Observaciones = observaciones;
         cierre.Estado = "Cerrado";
-        cierre.FechaHoraCierre = DateTime.Now;
+        cierre.FechaHoraCierre = fin;
         cierre.UsuarioId = usuarioId;
 
         await _context.SaveChangesAsync();
+        await tx.CommitAsync();
 
         // Registrar acción en la bitácora de auditoría
         await _auditService.RegistrarAccionAsync(

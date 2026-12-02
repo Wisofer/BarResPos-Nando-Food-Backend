@@ -49,6 +49,31 @@ public class VentasApiController : BaseApiController
         if (descuento < 0)
             return FailResponse("El descuento no puede ser negativo.", StatusCodes.Status400BadRequest);
 
+        using var tx = _context.Database.BeginTransaction();
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var existingPago = _context.Pagos
+                .AsNoTracking()
+                .Include(p => p.Factura)
+                .FirstOrDefault(p => p.IdempotencyKey == request.IdempotencyKey.Trim());
+            if (existingPago != null)
+            {
+                if (existingPago.FacturaId != request.OrdenId)
+                    return FailResponse("La clave de este cobro corresponde a otro pedido.", StatusCodes.Status409Conflict);
+
+                return OkResponse(new
+                {
+                    pagoId = existingPago.Id,
+                    id = existingPago.Id,
+                    vuelto = existingPago.Vuelto,
+                    urlImpresionRecibo = $"/api/v1/impresion/recibo/{existingPago.Id}",
+                    ordenId = request.OrdenId,
+                    yaProcesado = true,
+                    message = "Este pago ya fue procesado anteriormente."
+                }, "Pago ya procesado");
+            }
+        }
+
         var cierre = _context.CierresCaja
             .OrderByDescending(c => c.FechaHoraCierre)
             .FirstOrDefault(c => c.Estado == "Abierto");
@@ -63,24 +88,6 @@ public class VentasApiController : BaseApiController
         if (orden.Estado == SD.EstadoOrdenCancelado) return FailResponse("La orden fue cancelada y no puede ser procesada.");
         if (!orden.FacturaServicios.Any())
             return FailResponse("No se puede procesar/cobrar un pedido sin items.", StatusCodes.Status400BadRequest);
-
-        // Idempotency check: if the same IdempotencyKey was already processed, return the existing payment
-        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
-        {
-            var existingPago = _context.Pagos
-                .AsNoTracking()
-                .FirstOrDefault(p => p.IdempotencyKey == request.IdempotencyKey.Trim());
-            if (existingPago != null)
-            {
-                return OkResponse(new
-                {
-                    pagoId = existingPago.Id,
-                    ordenId = request.OrdenId,
-                    yaProcesado = true,
-                    message = "Este pago ya fue procesado anteriormente."
-                }, "Pago ya procesado");
-            }
-        }
 
         var subtotalPedido = Math.Round(orden.Monto, 2, MidpointRounding.AwayFromZero);
         if (subtotalPedido <= 0)
@@ -177,6 +184,7 @@ public class VentasApiController : BaseApiController
         }
 
         _context.SaveChanges();
+        tx.Commit();
 
         return OkResponse(new
         {
