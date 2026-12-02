@@ -209,17 +209,28 @@ public class CajaApiController : BaseApiController
         try
         {
             var cierres = await _cajaService.ObtenerHistorialParaExportAsync(desde, hasta);
-            var items = cierres.Select(c => new
+            PreviewCierreCajaResponse? previewAbierto = null;
+            if (cierres.Any(c => c.Estado == "Abierto"))
             {
-                id = c.Id,
-                fecha = c.FechaHoraCierre,
-                estado = c.Estado,
-                montoInicial = c.MontoInicial,
-                totalVentas = c.TotalGeneral,
-                montoEsperado = c.MontoEsperado,
-                montoReal = c.MontoReal,
-                diferencia = c.Diferencia,
-                usuario = c.Usuario != null ? c.Usuario.NombreCompleto : ""
+                try { previewAbierto = await _cajaService.ObtenerPreviewCierreAsync(); } catch { }
+            }
+
+            var items = cierres.Select(c =>
+            {
+                var esAbierto = c.Estado == "Abierto" && previewAbierto != null && previewAbierto.CierreId == c.Id;
+                return new
+                {
+                    id = c.Id,
+                    fecha = esAbierto ? DateTime.Now : c.FechaHoraCierre,
+                    estado = c.Estado,
+                    montoInicial = esAbierto ? previewAbierto!.MontoInicial : c.MontoInicial,
+                    totalVentas = esAbierto ? previewAbierto!.TotalGeneral : c.TotalGeneral,
+                    totalEfectivo = esAbierto ? previewAbierto!.TotalEfectivo : c.TotalEfectivo,
+                    montoEsperado = esAbierto ? previewAbierto!.MontoEsperado : c.MontoEsperado,
+                    montoReal = c.MontoReal,
+                    diferencia = c.Diferencia,
+                    usuario = c.Usuario != null ? c.Usuario.NombreCompleto : ""
+                };
             }).ToList();
 
             var excelBytes = _excelExportService.ExportarHistorialCierres(items);
@@ -252,24 +263,31 @@ public class CajaApiController : BaseApiController
             if (cierre == null) return FailResponse("Cierre no encontrado.", StatusCodes.Status404NotFound);
             var pagos = await _cajaService.ObtenerPagosPorCierreAsync(cierre);
 
+            PreviewCierreCajaResponse? previewAbierto = null;
+            if (cierre.Estado == "Abierto")
+            {
+                try { previewAbierto = await _cajaService.ObtenerPreviewCierreAsync(); } catch { }
+            }
+            var esAbierto = previewAbierto != null && previewAbierto.CierreId == cierre.Id;
+
             return OkResponse(new
             {
                 Cierre = new
                 {
                     cierre.Id,
                     cierre.FechaCierre,
-                    cierre.FechaHoraCierre,
+                    FechaHoraCierre = esAbierto ? DateTime.Now : cierre.FechaHoraCierre,
                     cierre.Estado,
-                    cierre.MontoInicial,
-                    cierre.TotalEfectivo,
-                    cierre.TotalTarjeta,
-                    cierre.TotalTransferencia,
-                    cierre.TotalCordobas,
-                    cierre.TotalDolares,
-                    cierre.TotalGeneral,
-                    cierre.TotalOrdenes,
-                    cierre.TotalPagos,
-                    cierre.MontoEsperado,
+                    MontoInicial = esAbierto ? previewAbierto!.MontoInicial : cierre.MontoInicial,
+                    TotalEfectivo = esAbierto ? previewAbierto!.TotalEfectivo : cierre.TotalEfectivo,
+                    TotalTarjeta = esAbierto ? previewAbierto!.TotalTarjeta : cierre.TotalTarjeta,
+                    TotalTransferencia = esAbierto ? previewAbierto!.TotalTransferencia : cierre.TotalTransferencia,
+                    TotalCordobas = esAbierto ? previewAbierto!.TotalCordobas : cierre.TotalCordobas,
+                    TotalDolares = esAbierto ? previewAbierto!.TotalDolares : cierre.TotalDolares,
+                    TotalGeneral = esAbierto ? previewAbierto!.TotalGeneral : cierre.TotalGeneral,
+                    TotalOrdenes = esAbierto ? previewAbierto!.TotalOrdenes : cierre.TotalOrdenes,
+                    TotalPagos = esAbierto ? previewAbierto!.TotalPagos : cierre.TotalPagos,
+                    MontoEsperado = esAbierto ? previewAbierto!.MontoEsperado : cierre.MontoEsperado,
                     cierre.MontoReal,
                     cierre.Diferencia,
                     cierre.Observaciones,

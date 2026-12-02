@@ -102,7 +102,8 @@ public class VentasApiController : BaseApiController
             return FailResponse("El total neto después del descuento no puede ser negativo.", StatusCodes.Status400BadRequest);
 
         var moneda = string.IsNullOrWhiteSpace(request.Moneda) ? SD.MonedaCordoba : request.Moneda.Trim();
-        var tipoCambio = decimal.TryParse(_context.Configuraciones.FirstOrDefault(c => c.Clave == "TipoCambioDolar")?.Valor, out var tc)
+        var tipoCambioRaw = _context.Configuraciones.FirstOrDefault(c => c.Clave == "TipoCambioDolar")?.Valor;
+        var tipoCambio = (decimal.TryParse(tipoCambioRaw?.Replace(",", "."), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var tc) && tc > 0)
             ? tc
             : SD.TipoCambioDolar;
 

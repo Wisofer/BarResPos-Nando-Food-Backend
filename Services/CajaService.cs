@@ -158,11 +158,12 @@ public class CajaService : ICajaService
             .Where(p => p.FechaPago >= inicio && p.FechaPago <= fin)
             .ToListAsync();
 
-        var tipoCambio = decimal.TryParse(await _context.Configuraciones
+        var tipoCambioRaw = await _context.Configuraciones
                 .AsNoTracking()
                 .Where(c => c.Clave == "TipoCambioDolar")
                 .Select(c => c.Valor)
-                .FirstOrDefaultAsync(), out var tc)
+                .FirstOrDefaultAsync();
+        var tipoCambio = (decimal.TryParse(tipoCambioRaw?.Replace(",", "."), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var tc) && tc > 0)
             ? tc
             : SD.TipoCambioDolar;
 
@@ -172,9 +173,14 @@ public class CajaService : ICajaService
         
         var totalCordobas = Math.Round(pagos.Sum(p =>
         {
+            if (p.TipoPago == "Efectivo")
+            {
+                return p.Moneda == SD.MonedaCordoba ? p.Monto : 0m;
+            }
             if (p.MontoCordobasFisico.HasValue || p.MontoCordobasElectronico.HasValue)
             {
-                return (p.MontoCordobasFisico ?? 0) + (p.MontoCordobasElectronico ?? 0);
+                var netoFisico = Math.Max(0m, (p.MontoCordobasFisico ?? 0) - (p.Vuelto ?? 0));
+                return netoFisico + (p.MontoCordobasElectronico ?? 0);
             }
             return p.Moneda == SD.MonedaCordoba ? p.Monto : 0m;
         }), 2, MidpointRounding.AwayFromZero);
@@ -321,7 +327,9 @@ public class CajaService : ICajaService
     public async Task<List<object>> ObtenerPagosPorCierreAsync(CierreCaja cierre)
     {
         var inicio = cierre.FechaHoraApertura;
-        var fin = cierre.FechaHoraCierre;
+        var fin = string.Equals(cierre.Estado, "Abierto", StringComparison.OrdinalIgnoreCase)
+            ? DateTime.Now
+            : cierre.FechaHoraCierre;
 
         return await _context.Pagos
             .AsNoTracking()

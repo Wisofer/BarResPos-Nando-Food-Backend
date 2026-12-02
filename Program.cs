@@ -49,7 +49,7 @@ if (!Directory.Exists(appDataFolder))
     Directory.CreateDirectory(appDataFolder);
 }
 string persistentDbPath = Path.Combine(appDataFolder, "barrestpos.db");
-string connectionString = $"Data Source={persistentDbPath};Cache=Shared;Mode=ReadWriteCreate;Default Timeout=10;";
+string connectionString = $"Data Source={persistentDbPath};Mode=ReadWriteCreate;Default Timeout=10;";
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
@@ -70,7 +70,13 @@ builder.Services.AddCors(options =>
             if (string.IsNullOrEmpty(origin))
                 return false;
 
-            var uri = new Uri(origin);
+            // 0. Permitir app empaquetada de escritorio Electron (file:// o origin "null")
+            if (string.Equals(origin, "null", StringComparison.OrdinalIgnoreCase) ||
+                origin.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                return false;
 
             // 1. Permitir orígenes configurados explícitamente (localhost, dominio producción)
             if (corsOrigins.Length > 0 && corsOrigins.Any(o =>
@@ -211,10 +217,24 @@ using (var scope = app.Services.CreateScope())
     
             try
             {
+                // Liberar cualquier candado de migración (__EFMigrationsLock) huérfano tras un apagón o cierre brusco
+                try
+                {
+                    var conn = dbContext.Database.GetDbConnection();
+                    if (conn.State != System.Data.ConnectionState.Open)
+                        conn.Open();
+                    using var unlockCmd = conn.CreateCommand();
+                    unlockCmd.CommandText = "DELETE FROM \"__EFMigrationsLock\";";
+                    unlockCmd.ExecuteNonQuery();
+                }
+                catch
+                {
+                    // Si la tabla __EFMigrationsLock aún no existe (primera instalación), continuar normalmente
+                }
+
                 // Asegurar la existencia e inyección de migraciones automáticas en la base de datos local SQLite de AppData
                 dbContext.Database.Migrate();
-                dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
-                dbContext.Database.ExecuteSqlRaw("PRAGMA busy_timeout=10000;");
+                dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-20000; PRAGMA busy_timeout=10000;");
                 try
                 {
                     dbContext.Database.ExecuteSqlRaw("ALTER TABLE CategoriasProducto ADD COLUMN RequiereBar INTEGER NULL;");
@@ -380,7 +400,9 @@ app.UseRouting();
 
 app.UseCors("FrontendCors");
 
-if (!app.Environment.IsDevelopment())
+var httpsPortsConfigured = !string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORTS"]) ||
+    !string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_HTTPS_PORT"]);
+if (!app.Environment.IsDevelopment() && httpsPortsConfigured)
     app.UseHttpsRedirection();
 
 app.UseAuthentication();
@@ -397,5 +419,20 @@ if (!string.IsNullOrEmpty(frontendRoot) && Directory.Exists(frontendRoot))
     app.UseStaticFiles();
     app.MapFallbackToFile("index.html");
 }
+
+// Volcar y sellar limpiamente el archivo WAL en la base de datos principal al cerrar el sistema
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    try
+    {
+        using var stopScope = app.Services.CreateScope();
+        var stopDb = stopScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        stopDb.Database.ExecuteSqlRaw("PRAGMA wal_checkpoint(TRUNCATE);");
+    }
+    catch
+    {
+        // Ignorar errores durante el apagado
+    }
+});
 
 app.Run();

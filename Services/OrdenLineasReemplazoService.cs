@@ -87,6 +87,7 @@ public class OrdenLineasReemplazoService
                 if (delta == 0) continue;
 
                 var svc = serviciosInventario[productoId];
+                if (!svc.ControlarStock) continue;
 
                 try
                 {
@@ -155,6 +156,8 @@ public class OrdenLineasReemplazoService
 
                     lineasConsumidas.Add(matchedReq);
                     fs.Cantidad = matchedReq.Cantidad;
+                    if (matchedReq.Notas != null)
+                        fs.Notas = string.IsNullOrWhiteSpace(matchedReq.Notas) ? null : matchedReq.Notas.Trim();
 
                     // --- ACTUALIZAR OPCIONES E INGREDIENTES EXTRAS DE LA LÍNEA EXISTENTE ---
                     if (!productos.TryGetValue(fs.ServicioId, out var producto))
@@ -186,7 +189,7 @@ public class OrdenLineasReemplazoService
                         }
 
                         filasOpc = filas;
-                        precio = Math.Round(producto.Precio + adicional, 2, MidpointRounding.AwayFromZero);
+                        precio = ProductoOpcionesLineaHelper.CalcularPrecioUnitarioConOpciones(producto, filasOpc, adicional);
                     }
 
                     // Limpiar las opciones anteriores si existen en DB y memoria
@@ -208,7 +211,12 @@ public class OrdenLineasReemplazoService
                     
                     if (!string.IsNullOrWhiteSpace(matchedReq!.Estado))
                     {
-                        fs.Estado = matchedReq.Estado.Trim();
+                        var nuevoEstadoLinea = matchedReq.Estado.Trim();
+                        // Anti-Fraude: nunca degradar una línea ya enviada/preparada de vuelta a Pendiente vía PUT
+                        if (!(fs.Estado != SD.EstadoCocinaPendiente && nuevoEstadoLinea == SD.EstadoCocinaPendiente))
+                        {
+                            fs.Estado = nuevoEstadoLinea;
+                        }
                     }
                     
                     lineasActualizadas.Add(fs);
@@ -259,7 +267,7 @@ public class OrdenLineasReemplazoService
                         }
 
                         filasOpc = filas;
-                        precio = Math.Round(producto.Precio + adicional, 2, MidpointRounding.AwayFromZero);
+                        precio = ProductoOpcionesLineaHelper.CalcularPrecioUnitarioConOpciones(producto, filasOpc, adicional);
                     }
 
                     var subtotal = Math.Round(precio * item.Cantidad, 2, MidpointRounding.AwayFromZero);

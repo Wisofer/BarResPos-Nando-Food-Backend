@@ -37,8 +37,51 @@ public static class BackupHelper
             string backupFileName = $"respaldo_{timestamp}_{tipoEvento}.db";
             string targetPath = Path.Combine(targetDir, backupFileName);
 
-            // Copiar el archivo físicamente sobreescribiendo si ya existe alguno idéntico
-            File.Copy(dbFile, targetPath, true);
+            // Usar la API oficial Online Backup de SQLite para incluir de forma consistente todos los datos de WAL
+            bool backedUpOnline = false;
+            try
+            {
+                using var sourceConn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbFile};Mode=ReadOnly;Default Timeout=5;");
+                using var destConn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={targetPath};Mode=ReadWriteCreate;Pooling=False;");
+                sourceConn.Open();
+                destConn.Open();
+                sourceConn.BackupDatabase(destConn);
+                backedUpOnline = true;
+            }
+            catch
+            {
+                // Fallback a copia directa tras checkpoint pasivo si el backup online falla
+            }
+
+            if (!backedUpOnline)
+            {
+                try
+                {
+                    using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbFile};Mode=ReadWriteCreate;Default Timeout=5;");
+                    conn.Open();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "PRAGMA wal_checkpoint(PASSIVE);";
+                    cmd.ExecuteNonQuery();
+                }
+                catch { }
+
+                File.Copy(dbFile, targetPath, true);
+            }
+
+            // Retención automática: conservar los últimos 30 respaldos para evitar llenar el disco en 6–12 meses
+            try
+            {
+                var archivos = new DirectoryInfo(targetDir)
+                    .GetFiles("respaldo_*.db")
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .Skip(30)
+                    .ToList();
+                foreach (var antiguo in archivos)
+                {
+                    try { antiguo.Delete(); } catch { }
+                }
+            }
+            catch { }
         }
         catch (Exception ex)
         {

@@ -176,6 +176,7 @@ public class ProductosApiController : BaseApiController
         if (string.IsNullOrWhiteSpace(request.Nombre)) return FailResponse("Nombre es requerido.");
         if (request.GetPrecioVenta() < 0) return FailResponse("Precio de venta inválido.");
         if (request.PrecioCompra < 0) return FailResponse("Precio de compra inválido.");
+        if (request.Stock.HasValue && request.Stock.Value < 0) return FailResponse("El stock no puede ser negativo.");
 
         if (!string.IsNullOrWhiteSpace(request.Codigo) && _context.Servicios.Any(s => s.Codigo == request.Codigo))
             return FailResponse("Código de producto ya existe.");
@@ -189,7 +190,7 @@ public class ProductosApiController : BaseApiController
             PrecioCompra = request.PrecioCompra,
             Categoria = string.IsNullOrWhiteSpace(request.Categoria) ? "General" : request.Categoria.Trim(),
             CategoriaProductoId = request.CategoriaProductoId,
-            Stock = request.Stock,
+            Stock = request.Stock ?? 0,
             StockMinimo = request.StockMinimo,
             ControlarStock = request.ControlarStock,
             ImagenUrl = request.ImagenUrl,
@@ -214,6 +215,7 @@ public class ProductosApiController : BaseApiController
             return FailResponse("Código de producto ya existe.");
         if (request.GetPrecioVenta() < 0) return FailResponse("Precio de venta inválido.");
         if (request.PrecioCompra < 0) return FailResponse("Precio de compra inválido.");
+        if (request.Stock.HasValue && request.Stock.Value < 0) return FailResponse("El stock no puede ser negativo.");
 
         if (!string.IsNullOrWhiteSpace(request.Codigo)) producto.Codigo = request.Codigo.Trim();
         if (!string.IsNullOrWhiteSpace(request.Nombre)) producto.Nombre = request.Nombre.Trim();
@@ -222,7 +224,7 @@ public class ProductosApiController : BaseApiController
         producto.PrecioCompra = request.PrecioCompra;
         if (!string.IsNullOrWhiteSpace(request.Categoria)) producto.Categoria = request.Categoria.Trim();
         producto.CategoriaProductoId = request.CategoriaProductoId;
-        producto.Stock = request.Stock;
+        if (request.Stock.HasValue) producto.Stock = request.Stock.Value;
         producto.StockMinimo = request.StockMinimo;
         producto.ControlarStock = request.ControlarStock;
         producto.ImagenUrl = request.ImagenUrl;
@@ -665,7 +667,7 @@ public class ProductoUpsertRequest
     public decimal PrecioCompra { get; set; } = 0;
     public string Categoria { get; set; } = "General";
     public int? CategoriaProductoId { get; set; }
-    public int Stock { get; set; }
+    public int? Stock { get; set; }
     public int StockMinimo { get; set; }
     public bool ControlarStock { get; set; }
     public string? ImagenUrl { get; set; }

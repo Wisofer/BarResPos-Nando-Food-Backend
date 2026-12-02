@@ -21,8 +21,11 @@ public class CocinaApiController : BaseApiController
     }
 
     [HttpGet("ordenes")]
-    public IActionResult Ordenes([FromQuery] string? estadoCocina)
+    public IActionResult Ordenes([FromQuery] string? estadoCocina, [FromQuery] DateTime? desde = null, [FromQuery] DateTime? hasta = null)
     {
+        var inicioHistorial = desde?.Date ?? DateTime.Now.AddHours(-24);
+        var finHistorial = hasta.HasValue ? hasta.Value.Date.AddDays(1).AddTicks(-1) : DateTime.Now.AddDays(1);
+
         var query = _context.Facturas
             .AsNoTracking()
             .Include(f => f.Mesa)
@@ -32,7 +35,7 @@ public class CocinaApiController : BaseApiController
             .Where(f => 
                 (f.Estado != SD.EstadoOrdenPagado && f.Estado != SD.EstadoOrdenCancelado && f.Estado != SD.EstadoOrdenPendiente && f.Estado != SD.EstadoOrdenGuardado)
                 || 
-                ((f.Estado == SD.EstadoOrdenPagado || f.Estado == SD.EstadoOrdenCancelado) && f.EstadoCocina != SD.EstadoCocinaPendiente && f.FechaCreacion >= DateTime.Now.AddHours(-24))
+                (f.Estado == SD.EstadoOrdenPagado && f.EstadoCocina != SD.EstadoCocinaPendiente && f.FechaCreacion >= inicioHistorial && f.FechaCreacion <= finHistorial)
             )
             .Where(f => f.FacturaServicios.Any(i =>
                 i.Servicio != null && (i.Servicio.CategoriaProducto == null || i.Servicio.CategoriaProducto.RequiereCocina)));
@@ -142,22 +145,20 @@ public class CocinaApiController : BaseApiController
         item.Estado = request.Estado.Trim();
         _context.SaveChanges();
 
-        var lineasCocinaBar = orden.FacturaServicios
-            .Where(l => CocinaCatalogoHelper.FacturaServicioRequiereCocina(l) || CocinaCatalogoHelper.FacturaServicioRequiereBar(l))
-            .ToList();
+        var lineasCocina = CocinaCatalogoHelper.LineasCocina(orden.FacturaServicios).ToList();
 
-        if (lineasCocinaBar.Any())
+        if (lineasCocina.Any())
         {
-            if (lineasCocinaBar.All(l => l.Estado == SD.EstadoCocinaEntregado))
+            if (lineasCocina.All(l => l.Estado == SD.EstadoCocinaEntregado))
             {
                 orden.EstadoCocina = SD.EstadoCocinaEntregado;
             }
-            else if (lineasCocinaBar.All(l => l.Estado == SD.EstadoCocinaListo || l.Estado == SD.EstadoCocinaEntregado))
+            else if (lineasCocina.All(l => l.Estado == SD.EstadoCocinaListo || l.Estado == SD.EstadoCocinaEntregado))
             {
                 orden.EstadoCocina = SD.EstadoCocinaListo;
                 orden.FechaListo = DateTime.Now;
             }
-            else if (lineasCocinaBar.All(l => l.Estado == SD.EstadoCocinaPendiente))
+            else if (lineasCocina.All(l => l.Estado == SD.EstadoCocinaPendiente))
             {
                 orden.EstadoCocina = SD.EstadoCocinaPendiente;
             }
@@ -216,22 +217,20 @@ public class CocinaApiController : BaseApiController
             foreach (var grupo in ordenes)
             {
                 var orden = grupo.Key;
-                var lineasCocinaBar = orden.FacturaServicios
-                    .Where(l => CocinaCatalogoHelper.FacturaServicioRequiereCocina(l) || CocinaCatalogoHelper.FacturaServicioRequiereBar(l))
-                    .ToList();
+                var lineasCocina = CocinaCatalogoHelper.LineasCocina(orden.FacturaServicios).ToList();
 
-                if (lineasCocinaBar.Any())
+                if (lineasCocina.Any())
                 {
-                    if (lineasCocinaBar.All(l => l.Estado == SD.EstadoCocinaEntregado))
+                    if (lineasCocina.All(l => l.Estado == SD.EstadoCocinaEntregado))
                     {
                         orden.EstadoCocina = SD.EstadoCocinaEntregado;
                     }
-                    else if (lineasCocinaBar.All(l => l.Estado == SD.EstadoCocinaListo || l.Estado == SD.EstadoCocinaEntregado))
+                    else if (lineasCocina.All(l => l.Estado == SD.EstadoCocinaListo || l.Estado == SD.EstadoCocinaEntregado))
                     {
                         orden.EstadoCocina = SD.EstadoCocinaListo;
                         orden.FechaListo = DateTime.Now;
                     }
-                    else if (lineasCocinaBar.All(l => l.Estado == SD.EstadoCocinaPendiente))
+                    else if (lineasCocina.All(l => l.Estado == SD.EstadoCocinaPendiente))
                     {
                         orden.EstadoCocina = SD.EstadoCocinaPendiente;
                     }

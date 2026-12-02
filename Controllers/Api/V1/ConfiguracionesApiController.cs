@@ -22,13 +22,16 @@ public class ConfiguracionesApiController : BaseApiController
     [HttpGet]
     public IActionResult GetAll()
     {
+        var esAdmin = User.IsInRole("Administrador") ||
+            string.Equals(User.FindFirst("Rol")?.Value, "Administrador", StringComparison.OrdinalIgnoreCase);
+
         var items = _context.Configuraciones
             .OrderBy(c => c.Clave)
             .Select(c => new
             {
                 c.Id,
                 c.Clave,
-                c.Valor,
+                Valor = (!esAdmin && c.Clave != null && c.Clave.ToLower().Contains("pin")) ? string.Empty : c.Valor,
                 c.Descripcion,
                 c.FechaActualizacion
             })

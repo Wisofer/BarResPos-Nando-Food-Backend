@@ -77,6 +77,9 @@ public class PosRealtimeActionFilter : IAsyncActionFilter
         if (path.StartsWith("/api/v1/catalogos"))
             return new[] { "catalogo", "mesas" };
 
+        if (path.StartsWith("/api/v1/impresion/cancelacion-linea"))
+            return new[] { "mesas", "cocina", "delivery" };
+
         return Array.Empty<string>();
     }
 }

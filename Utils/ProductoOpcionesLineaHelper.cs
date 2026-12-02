@@ -99,6 +99,23 @@ public static class ProductoOpcionesLineaHelper
         return (adicional, filas, null);
     }
 
+    /// <summary>
+    /// Calcula el precio unitario final respetando grupos marcados con ReemplazaPrecioBase.
+    /// </summary>
+    public static decimal CalcularPrecioUnitarioConOpciones(
+        Servicio producto,
+        IEnumerable<FacturaServicioOpcionSeleccion>? filasSeleccionadas,
+        decimal adicionalPorUnidad)
+    {
+        var gruposPorId = (producto.OpcionGrupos ?? [])
+            .ToDictionary(g => g.Id, g => g.ReemplazaPrecioBase);
+        var reemplazaBase = (filasSeleccionadas ?? [])
+            .Any(f => gruposPorId.TryGetValue(f.ProductoOpcionGrupoId, out var r) && r);
+
+        var total = reemplazaBase ? adicionalPorUnidad : producto.Precio + adicionalPorUnidad;
+        return Math.Round(total, 2, MidpointRounding.AwayFromZero);
+    }
+
     public static int MinEfectivo(ProductoOpcionGrupo g)
     {
         if (g.Obligatorio && g.MinSeleccion <= 0) return 1;
@@ -128,6 +145,7 @@ public static class ProductoOpcionesLineaHelper
                 id = g.Id,
                 nombre = g.Nombre,
                 obligatorio = g.Obligatorio,
+                reemplazaPrecioBase = g.ReemplazaPrecioBase,
                 minSeleccion = g.MinSeleccion,
                 maxSeleccion = g.MaxSeleccion,
                 orden = g.Orden,

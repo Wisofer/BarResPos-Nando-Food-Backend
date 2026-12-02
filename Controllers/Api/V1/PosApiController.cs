@@ -162,7 +162,7 @@ public class PosApiController : BaseApiController
                     return FailResponse(errOp, StatusCodes.Status400BadRequest);
                 }
 
-                var precioUnitario = Math.Round(producto.Precio + adicional, 2, MidpointRounding.AwayFromZero);
+                var precioUnitario = ProductoOpcionesLineaHelper.CalcularPrecioUnitarioConOpciones(producto, filasOpc, adicional);
                 var subtotal = Math.Round(precioUnitario * p.Cantidad, 2, MidpointRounding.AwayFromZero);
                 montoAgregado += subtotal;
 

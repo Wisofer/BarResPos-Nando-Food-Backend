@@ -194,7 +194,11 @@ public class PedidosApiController : BaseApiController
         if (mesaId.HasValue) query = query.Where(f => f.MesaId == mesaId.Value);
         if (meseroId.HasValue) query = query.Where(f => f.MeseroId == meseroId.Value);
         if (desde.HasValue) query = query.Where(f => f.FechaCreacion >= desde.Value);
-        if (hasta.HasValue) query = query.Where(f => f.FechaCreacion <= hasta.Value);
+        if (hasta.HasValue)
+        {
+            var hastaInclusivo = hasta.Value.TimeOfDay == TimeSpan.Zero ? hasta.Value.Date.AddDays(1).AddTicks(-1) : hasta.Value;
+            query = query.Where(f => f.FechaCreacion <= hastaInclusivo);
+        }
 
         var total = query.Count();
         var items = query
@@ -297,7 +301,11 @@ public class PedidosApiController : BaseApiController
         if (mesaId.HasValue) query = query.Where(f => f.MesaId == mesaId.Value);
         if (meseroId.HasValue) query = query.Where(f => f.MeseroId == meseroId.Value);
         if (desde.HasValue) query = query.Where(f => f.FechaCreacion >= desde.Value);
-        if (hasta.HasValue) query = query.Where(f => f.FechaCreacion <= hasta.Value);
+        if (hasta.HasValue)
+        {
+            var hastaInclusivo = hasta.Value.TimeOfDay == TimeSpan.Zero ? hasta.Value.Date.AddDays(1).AddTicks(-1) : hasta.Value;
+            query = query.Where(f => f.FechaCreacion <= hastaInclusivo);
+        }
 
         var totalPedidos = query.Count();
         var pedidosMesa = query.Count(f =>
@@ -306,7 +314,7 @@ public class PedidosApiController : BaseApiController
         var pedidosLlevar = query.Count(f => f.OrigenPedido == SD.OrigenPedidoLlevar);
         var pagados = query.Count(f => f.Estado == SD.EstadoOrdenPagado);
         var pendientes = query.Count(f => f.Estado == SD.EstadoOrdenPendiente || f.Estado == SD.EstadoOrdenEnCocina || f.Estado == SD.EstadoOrdenListo || f.Estado == SD.EstadoOrdenServido);
-        var montoTotalConsumo = query.Sum(f => (decimal?)f.Monto) ?? 0;
+        var montoTotalConsumo = query.Where(f => f.Estado != SD.EstadoOrdenCancelado).Sum(f => (decimal?)f.Monto) ?? 0;
 
         var pagadosIds = query.Where(f => f.Estado == SD.EstadoOrdenPagado).Select(f => f.Id).ToList();
         decimal montoTotalCobradoNeto = 0;
@@ -824,11 +832,19 @@ public class PedidosApiController : BaseApiController
     {
         if (string.IsNullOrWhiteSpace(request.Estado)) return FailResponse("Estado es requerido.");
 
+        var nuevoEstado = request.Estado.Trim();
+        if (string.Equals(nuevoEstado, SD.EstadoOrdenPagado, StringComparison.OrdinalIgnoreCase))
+            return FailResponse("No se puede marcar una orden como Pagado por esta ruta. Use el flujo de cobro en Caja/POS.", StatusCodes.Status409Conflict);
+        if (string.Equals(nuevoEstado, SD.EstadoOrdenCancelado, StringComparison.OrdinalIgnoreCase))
+            return FailResponse("No se puede cancelar una orden por esta ruta. Use la cancelación con PIN.", StatusCodes.Status409Conflict);
+
         var pedido = _context.Facturas.FirstOrDefault(f => f.Id == id);
         if (pedido == null) return FailResponse("Pedido no encontrado.", StatusCodes.Status404NotFound);
+        if (pedido.Estado == SD.EstadoOrdenPagado || pedido.Estado == SD.EstadoOrdenCancelado)
+            return FailResponse("No se puede cambiar el estado de una orden pagada o cancelada.", StatusCodes.Status409Conflict);
 
-        pedido.Estado = request.Estado.Trim();
-        if (pedido.Estado == SD.EstadoOrdenPagado) pedido.FechaPagado = DateTime.Now;
+        pedido.Estado = nuevoEstado;
+        pedido.FechaActualizacion = DateTime.Now;
         _context.SaveChanges();
 
         return OkResponse(new { pedido.Id, pedido.Estado }, "Estado actualizado");
@@ -1028,7 +1044,11 @@ public class PedidosApiController : BaseApiController
         if (mesaId.HasValue) query = query.Where(f => f.MesaId == mesaId.Value);
         if (meseroId.HasValue) query = query.Where(f => f.MeseroId == meseroId.Value);
         if (desde.HasValue) query = query.Where(f => f.FechaCreacion >= desde.Value);
-        if (hasta.HasValue) query = query.Where(f => f.FechaCreacion <= hasta.Value);
+        if (hasta.HasValue)
+        {
+            var hastaInclusivo = hasta.Value.TimeOfDay == TimeSpan.Zero ? hasta.Value.Date.AddDays(1).AddTicks(-1) : hasta.Value;
+            query = query.Where(f => f.FechaCreacion <= hastaInclusivo);
+        }
 
         var pedidosBase = query
             .OrderByDescending(f => f.FechaCreacion)

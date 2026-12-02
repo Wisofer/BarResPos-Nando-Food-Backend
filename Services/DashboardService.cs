@@ -54,14 +54,21 @@ public class DashboardService : IDashboardService
         var mesasOcupadas = await _context.Mesas.AsNoTracking().CountAsync(m => m.Activo && m.Estado == SD.EstadoMesaOcupada);
         var mesasLibres = await _context.Mesas.AsNoTracking().CountAsync(m => m.Activo && m.Estado == SD.EstadoMesaLibre);
 
+        var inicioConsulta = new[] { inicioRango, inicioHoy, inicioSemana, inicioMes }.Min();
+        var finConsulta = finRango > finHoy ? finRango : finHoy;
+
         var facturasPagadas = await _context.Facturas
             .AsNoTracking()
             .Where(f => f.Estado == SD.EstadoOrdenPagado &&
                         (f.Categoria == "General" || f.MesaId.HasValue || f.OrigenPedido == SD.OrigenPedidoDelivery) &&
                         f.FechaPagado.HasValue &&
-                        f.FechaPagado.Value >= inicioRango &&
-                        f.FechaPagado.Value <= finRango)
+                        f.FechaPagado.Value >= inicioConsulta &&
+                        f.FechaPagado.Value <= finConsulta)
             .ToListAsync();
+
+        var facturasEnRango = facturasPagadas
+            .Where(f => f.FechaPagado!.Value >= inicioRango && f.FechaPagado!.Value <= finRango)
+            .ToList();
 
         var ventasHoyFacturas = facturasPagadas
             .Where(f => f.FechaPagado!.Value >= inicioHoy && f.FechaPagado!.Value <= finHoy)
@@ -82,21 +89,21 @@ public class DashboardService : IDashboardService
         var totalVentasHoy = NetoCobrado(ventasHoyFacturas);
         var totalOrdenesHoy = ventasHoyFacturas.Count;
         var ticketPromedioHoy = totalOrdenesHoy > 0 ? totalVentasHoy / totalOrdenesHoy : 0;
-        var ventasSemana = NetoCobrado(facturasPagadas.Where(f => f.FechaPagado!.Value >= inicioSemana));
-        var ventasMes = NetoCobrado(facturasPagadas.Where(f => f.FechaPagado!.Value >= inicioMes));
-        var tiempoPromedioPreparacionHoy = facturasPagadas
-            .Where(f => f.FechaPagado!.Value >= inicioHoy && f.TiempoPreparacion > 0)
+        var ventasSemana = NetoCobrado(facturasPagadas.Where(f => f.FechaPagado!.Value >= inicioSemana && f.FechaPagado!.Value <= finHoy));
+        var ventasMes = NetoCobrado(facturasPagadas.Where(f => f.FechaPagado!.Value >= inicioMes && f.FechaPagado!.Value <= finHoy));
+        var tiempoPromedioPreparacionHoy = ventasHoyFacturas
+            .Where(f => f.TiempoPreparacion > 0)
             .Average(f => (double?)f.TiempoPreparacion) ?? 0;
 
-        var serieVentas = facturasPagadas
+        var serieVentas = facturasEnRango
             .GroupBy(f => f.FechaPagado!.Value.Date)
+            .OrderBy(g => g.Key)
             .Select(g => new
             {
                 Fecha = g.Key.ToString("dd/MM"),
                 Monto = Math.Round(g.Sum(x => netoPorFactura.GetValueOrDefault(x.Id)), 2, MidpointRounding.AwayFromZero),
                 Ordenes = g.Count()
             })
-            .OrderBy(x => x.Fecha)
             .ToList();
 
         var top = await _context.FacturaServicios

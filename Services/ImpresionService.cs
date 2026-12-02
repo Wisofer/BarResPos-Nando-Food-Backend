@@ -547,7 +547,7 @@ public class ImpresionService : IImpresionService
            .BoldOff()
            .DrawDivider();
 
-        string monedaSimbolo = pago.Moneda == "USD" ? "$" : "C$";
+        string monedaSimbolo = (pago.Moneda == SD.MonedaDolar || string.Equals(pago.Moneda, "USD", StringComparison.OrdinalIgnoreCase)) ? "$" : "C$";
         string tipoPagoTexto = string.IsNullOrWhiteSpace(pago.TipoPago) ? "Efectivo" : pago.TipoPago;
         esc.PrintColumns($"PAGO CON: {tipoPagoTexto}", $"{monedaSimbolo}{pago.MontoRecibido:N2}")
            .PrintColumns("VUELTO:", $"C${pago.Vuelto:N2}")

@@ -328,6 +328,7 @@ public class ImpresionApiController : ControllerBase
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
+                    .ThenInclude(s => s.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == ordenId);
@@ -360,6 +361,7 @@ public class ImpresionApiController : ControllerBase
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
+                    .ThenInclude(s => s.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == ordenId);

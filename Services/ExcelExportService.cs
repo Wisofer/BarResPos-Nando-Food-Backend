@@ -219,7 +219,7 @@ public class ExcelExportService
     public byte[] ExportarHistorialCierres(IEnumerable<dynamic> items)
     {
         using var package = new ExcelPackage();
-        string[] headers = { "Cierre #", "Fecha", "Estado", "Monto Inicial", "Ventas Totales", "Inyección/Retiros", "Monto Esperado", "Monto Real", "Diferencia", "Usuario" };
+        string[] headers = { "Cierre #", "Fecha", "Estado", "Monto Inicial", "Ventas Totales", "Tarj./Transf.", "Monto Esperado", "Monto Real", "Diferencia", "Usuario" };
         var worksheet = PrepareSheet(package, "Cierres de Caja", headers, HeaderIndigo);
 
         int row = 2;
@@ -230,8 +230,10 @@ public class ExcelExportService
             worksheet.Cells[row, 3].Value = item.estado ?? "";
             SetCellMoney(worksheet, row, 4, item.montoInicial);
             SetCellMoney(worksheet, row, 5, item.totalVentas);
-            decimal inyRet = Convert.ToDecimal(item.montoEsperado ?? 0m) - Convert.ToDecimal(item.montoInicial ?? 0m) - Convert.ToDecimal(item.totalVentas ?? 0m);
-            SetCellMoney(worksheet, row, 6, inyRet);
+            decimal totalVentas = Convert.ToDecimal(item.totalVentas ?? 0m);
+            decimal efectivoNeto = Math.Max(0m, Convert.ToDecimal(item.montoEsperado ?? 0m) - Convert.ToDecimal(item.montoInicial ?? 0m));
+            decimal electronico = Math.Max(0m, totalVentas - efectivoNeto);
+            SetCellMoney(worksheet, row, 6, electronico);
             SetCellMoney(worksheet, row, 7, item.montoEsperado);
             SetCellMoney(worksheet, row, 8, item.montoReal);
             SetCellMoney(worksheet, row, 9, item.diferencia);

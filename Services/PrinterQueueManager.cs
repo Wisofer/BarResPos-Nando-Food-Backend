@@ -24,7 +24,8 @@ public class PrinterQueueManager
         var normalizedPrinter = printerName.Trim().ToLowerInvariant();
         var semaphore = _semaphores.GetOrAdd(normalizedPrinter, _ => new SemaphoreSlim(1, 1));
 
-        await semaphore.WaitAsync();
+        var acquired = await semaphore.WaitAsync(TimeSpan.FromSeconds(15));
+        if (!acquired) return false;
         try
         {
             return printAction();

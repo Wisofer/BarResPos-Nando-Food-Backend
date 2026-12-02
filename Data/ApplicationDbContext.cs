@@ -10,11 +10,13 @@ public class ApplicationDbContext : DbContext
     {
         Database.GetDbConnection().StateChange += (sender, args) =>
         {
-            if (args.CurrentState == System.Data.ConnectionState.Open)
+            if (args.CurrentState == System.Data.ConnectionState.Open && sender is System.Data.Common.DbConnection conn)
             {
                 try
                 {
-                    Database.ExecuteSqlRaw("PRAGMA busy_timeout = 10000;");
+                    using var pragmaCmd = conn.CreateCommand();
+                    pragmaCmd.CommandText = "PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -20000; PRAGMA busy_timeout = 10000;";
+                    pragmaCmd.ExecuteNonQuery();
                 }
                 catch { }
             }
