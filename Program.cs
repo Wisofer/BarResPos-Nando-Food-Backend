@@ -30,8 +30,13 @@ builder.Services.AddControllers(options =>
 {
     options.Filters.Add<PosRealtimeActionFilter>();
 });
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IPosRealtimeNotifier, PosRealtimeNotifier>();
+builder.Services.AddSingleton<TelegramErrorNotifier>();
 builder.Services.AddScoped<PosRealtimeActionFilter>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -235,6 +240,12 @@ using (var scope = app.Services.CreateScope())
                 // Asegurar la existencia e inyección de migraciones automáticas en la base de datos local SQLite de AppData
                 dbContext.Database.Migrate();
                 dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-20000; PRAGMA busy_timeout=10000;");
+                dbContext.Database.ExecuteSqlRaw(@"
+                    CREATE INDEX IF NOT EXISTS IX_Facturas_Estado ON Facturas (Estado);
+                    CREATE INDEX IF NOT EXISTS IX_Facturas_FechaPagado ON Facturas (FechaPagado);
+                    CREATE INDEX IF NOT EXISTS IX_Facturas_Estado_FechaPagado ON Facturas (Estado, FechaPagado);
+                    CREATE INDEX IF NOT EXISTS IX_Facturas_EstadoCocina ON Facturas (EstadoCocina);
+                ");
                 try
                 {
                     dbContext.Database.ExecuteSqlRaw("ALTER TABLE CategoriasProducto ADD COLUMN RequiereBar INTEGER NULL;");
@@ -352,6 +363,19 @@ if (!app.Environment.IsDevelopment())
             var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
             logger.LogError(exceptionHandler?.Error, "Error interno del servidor en {Path}", exceptionHandler?.Path ?? context.Request.Path);
 
+            var notifier = context.RequestServices.GetService<TelegramErrorNotifier>();
+            if (notifier != null && exceptionHandler?.Error != null)
+            {
+                var err = exceptionHandler.Error;
+                var reqPath = exceptionHandler.Path ?? context.Request.Path.ToString();
+                var userName = context.User?.Identity?.Name;
+                _ = Task.Run(() => notifier.NotifyAsync(
+                    "BACKEND 500",
+                    $"{context.Request.Method} {reqPath}: {err.Message}",
+                    err.StackTrace,
+                    userName));
+            }
+
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsJsonAsync(new ApiResponse<object>
@@ -382,6 +406,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseResponseCompression();
 app.UseStaticFiles();
 
 // Mapear la carpeta de subidas persistente en AppData para que sirva archivos estáticos (Logo e imágenes de productos)

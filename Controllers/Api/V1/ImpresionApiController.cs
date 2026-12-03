@@ -59,13 +59,14 @@ public class ImpresionApiController : ControllerBase
         try
         {
             var orden = _context.Facturas
+                .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
-                .ThenInclude(s => s.CategoriaProducto)
+                .ThenInclude(s => s!.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == ordenId);
@@ -97,13 +98,14 @@ public class ImpresionApiController : ControllerBase
         try
         {
             var orden = _context.Facturas
+                .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
-                .ThenInclude(s => s.CategoriaProducto)
+                .ThenInclude(s => s!.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == ordenId);
@@ -138,7 +140,7 @@ public class ImpresionApiController : ControllerBase
                 .AsSplitQuery()
                 .Include(p => p.Factura)
                 .ThenInclude(f => f.Mesa)
-                .ThenInclude(m => m.Ubicacion)
+                .ThenInclude(m => m!.Ubicacion)
                 .Include(p => p.Factura)
                 .ThenInclude(f => f.Mesero)
                 .Include(p => p.Factura)
@@ -175,9 +177,10 @@ public class ImpresionApiController : ControllerBase
         try
         {
             var orden = _context.Facturas
+                .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
@@ -214,7 +217,7 @@ public class ImpresionApiController : ControllerBase
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
@@ -246,7 +249,7 @@ public class ImpresionApiController : ControllerBase
                 .AsSplitQuery()
                 .Include(p => p.Factura)
                 .ThenInclude(f => f.Mesa)
-                .ThenInclude(m => m.Ubicacion)
+                .ThenInclude(m => m!.Ubicacion)
                 .Include(p => p.Factura)
                 .ThenInclude(f => f.Mesero)
                 .Include(p => p.Factura)
@@ -324,11 +327,11 @@ public class ImpresionApiController : ControllerBase
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
-                    .ThenInclude(s => s.CategoriaProducto)
+                    .ThenInclude(s => s!.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == ordenId);
@@ -357,11 +360,11 @@ public class ImpresionApiController : ControllerBase
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.Servicio)
-                    .ThenInclude(s => s.CategoriaProducto)
+                    .ThenInclude(s => s!.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                 .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == ordenId);
@@ -403,13 +406,14 @@ public class ImpresionApiController : ControllerBase
                 return StatusCode(StatusCodes.Status403Forbidden, new { mensaje = "Código de verificación inválido." });
 
             var orden = _context.Facturas
+                .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
-                    .ThenInclude(m => m.Ubicacion)
+                    .ThenInclude(m => m!.Ubicacion)
                 .Include(f => f.Mesero)
                 .Include(f => f.FacturaServicios)
                     .ThenInclude(fs => fs.Servicio)
-                    .ThenInclude(s => s.CategoriaProducto)
+                    .ThenInclude(s => s!.CategoriaProducto)
                 .Include(f => f.FacturaServicios)
                     .ThenInclude(fs => fs.OpcionesSeleccionadas)
                 .FirstOrDefault(f => f.Id == facturaId);
