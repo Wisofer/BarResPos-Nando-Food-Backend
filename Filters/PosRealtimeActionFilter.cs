@@ -60,7 +60,11 @@ public class PosRealtimeActionFilter : IAsyncActionFilter
             return new[] { "mesas", "delivery", "cocina", "caja" };
 
         if (path.StartsWith("/api/v1/delivery"))
+        {
+            if (path.EndsWith("/whatsapp-link"))
+                return Array.Empty<string>();
             return new[] { "delivery", "cocina", "caja" };
+        }
 
         if (path.StartsWith("/api/v1/mesas"))
             return new[] { "mesas" };
