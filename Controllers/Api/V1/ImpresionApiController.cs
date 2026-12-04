@@ -406,7 +406,6 @@ public class ImpresionApiController : ControllerBase
                 return StatusCode(StatusCodes.Status403Forbidden, new { mensaje = "Código de verificación inválido." });
 
             var orden = _context.Facturas
-                .AsNoTracking()
                 .AsSplitQuery()
                 .Include(f => f.Mesa)
                     .ThenInclude(m => m!.Ubicacion)
